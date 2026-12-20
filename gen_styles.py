@@ -1,24 +1,25 @@
-"""Génère les maquettes d'accueil (styles 2 et suivants) et la page de choix."""
+"""Génère les sept variantes d’accueil et le sélecteur de styles."""
 import importlib
-import os
 import shutil
-import re
 from pathlib import Path
 
-import st_data
-from st_lib import NAMES, DEFAULT_NAME, E, proto_bar, asset_url
+from build import home_data
+from st_lib import NAMES, DEFAULT, E, asset_url, style_href
 
-OUT = "styles"
-d = st_data.load()
+OUT = Path("styles")
 shutil.copytree("styles_src", OUT, dirs_exist_ok=True)
-
-built = []
-for n in sorted(NAMES):
-    mod = importlib.import_module(f"st{n}")
-    open(f"{OUT}/style-{n}.html", "w", encoding="utf-8").write(mod.render(d))
-    built.append(n)
+for n in NAMES:
+    if n == DEFAULT:
+        # L’ancienne URL du prototype reste utilisable dans les liens partagés.
+        content = f"""<!doctype html><html lang="fr"><meta charset="utf-8">
+<meta http-equiv="refresh" content="0;url={style_href(n)}">
+<title>Méteren — {NAMES[n]}</title><a href="{style_href(n)}">Accueil de Méteren</a></html>"""
+    else:
+        content = importlib.import_module(f"st{n}").render(home_data)
+    (OUT / f"style-{n}.html").write_text(content, encoding="utf-8")
 
 DESC = {
+    1: "La première proposition, avec un grand menu par rubrique, une photo panoramique et des accès rapides.",
     2: "Sobre et officiel, inspiré du Système de design de l'État : marine, rouge du blason, angles nets. Méga-menu pleine largeur ouvert au clic, recherche visible dans l'en-tête.",
     3: "Chaleureux et local : crème, brique et vert bocage, typographie à empattements. Menu centré à petits menus déroulants, recherche posée sur la photo du village.",
     4: "Esprit journal municipal : grands titres à empattements, filets noirs, mise en page « à la une ». Menu texte et bouton « Tout le site » ouvrant un menu plein écran.",
@@ -27,17 +28,12 @@ DESC = {
     7: "Rompt avec l'organisation actuelle : paysage illustré des Monts de Flandre, fil « En bref » défilant, entrée par profil (« Vous êtes… »), agenda en billets, découverte en cartes postales. Une couleur par rubrique.",
     8: "Identité faïence bleu de Flandre sur porcelaine. Recherche en phrase « Bonjour, je cherche… », assiette de Delft qui tourne pour explorer les rubriques, actualités en accordéon, vrai calendrier cliquable et sommaire en tiroir.",
 }
-cards = (
-    f'<a class="c" href="../site/index.html"><img src="{asset_url("thumbs/default.png")}" alt="">'
-    f'<span><b>Style 1 · {E(DEFAULT_NAME)}</b><strong class="badge">Style par défaut</strong>'
-    '<em>La première proposition validée : une présentation sobre et aérée, des accès rapides '
-    'et une navigation claire. Ce style est déjà décliné sur le site complet ; '
-    'les liens des autres propositions mènent à ses pages.</em></span></a>'
-)
-cards += "".join(
-    f'<a class="c" href="style-{n}.html"><img src="{asset_url(f"thumbs/style-{n}.png")}" alt="">'
-    f'<span><b>Style {n} · {E(NAMES[n])}</b><em>{E(DESC[n])}</em></span></a>' for n in built)
-total = len(built) + 1
+cards = ""
+for n in [DEFAULT, *(i for i in sorted(NAMES) if i != DEFAULT)]:
+    badge = '<strong class="badge">Style par défaut · Site complet</strong>' if n == DEFAULT else ""
+    cards += (f'<a class="c" href="{style_href(n)}"><img src="{asset_url(f"thumbs/style-{n}.png")}" alt="">'
+              f'<span><b>Style {n} · {E(NAMES[n])}</b>{badge}<em>{E(DESC[n])}</em></span></a>')
+total = len(NAMES)
 open(f"{OUT}/index.html", "w", encoding="utf-8").write(f"""<!doctype html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Méteren — {total} styles d'accueil</title>
 <style>
@@ -52,15 +48,6 @@ h1{{margin:0 0 6px;font-size:32px}} p.l{{margin:0 0 30px;color:#555}} p.l a{{col
 .badge{{align-self:flex-start;padding:3px 10px;background:#e7efe9;color:#254b35;border-radius:999px;font-size:13px}}
 </style></head><body><main>
 <h1>Méteren — {total} propositions de style</h1>
-<p class="l">Le <a href="../site/index.html">style 1 — {E(DEFAULT_NAME)}</a> est le style par défaut du site complet. Les styles 2 à {built[-1]} proposent uniquement une autre page d'accueil et un autre menu ; leurs liens mènent aux pages du style par défaut.</p>
+<p class="l">Le site complet utilise le <a href="{style_href(DEFAULT)}">style {DEFAULT} — {E(NAMES[DEFAULT])}</a>. Les sept autres propositions présentent chacune un accueil et un menu qui mènent aux pages du site complet.</p>
 <div class="g">{cards}</div></main></body></html>""")
-selector_css = '<link rel="stylesheet" href="../styles/selector.css">'
-selector = "<!-- style-selector:start -->" + proto_bar(1, "../styles/") + "<!-- style-selector:end -->"
-for path in Path("site").glob("*.html"):
-    content = path.read_text(encoding="utf-8")
-    content = re.sub(r"<!-- style-selector:start -->.*?<!-- style-selector:end -->\n?", "", content, flags=re.S)
-    if selector_css not in content:
-        content = content.replace("</head>", selector_css + "\n</head>")
-    content = content.replace("</body>", selector + "\n</body>")
-    path.write_text(content, encoding="utf-8")
-print("OK", built)
+print("Styles générés", sorted(NAMES))

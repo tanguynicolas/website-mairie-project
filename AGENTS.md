@@ -8,8 +8,9 @@ Tenir à jour ce fichier au fil du projet et des demandes utilisateur, uniquemen
 
 Prototype **statique** de refonte du site de la commune de Méteren (Nord), actuellement https://www.ville-meteren.fr/fr/. Pas de framework, pas de backend, pas de build JS : HTML/CSS/JS générés par des scripts Python.
 
-- **Style 1 « Classique contemporain »** : style par défaut, **site complet** (~273 pages) dans `site/`, validé par le porteur du projet.
-- **Styles 2 à 7** : variantes limitées à la **page d'accueil + menu** dans `styles/style-N.html`. Leurs liens mènent aux pages du style 1 (`../site/…`).
+- Le **style 3 « Terroir flamand »** est le thème par défaut retenu par les élus. Il couvre tout le site dans `site/` (273 pages).
+- Les styles **1, 2 et 4 à 8** conservent leur numéro et proposent un accueil et un menu dans `styles/style-N.html`. Le style 1 « Classique contemporain » reste disponible sous cette forme. Les liens internes des variantes mènent au style 3.
+- `styles/style-3.html` redirige vers `site/index.html` pour préserver les liens partagés.
 - `styles/index.html` : récapitulatif des styles avec vignettes. Un sélecteur de styles flottant est présent sur toutes les pages (y compris `site/`).
 
 ## Attentes du porteur du projet (à respecter)
@@ -30,13 +31,12 @@ Prototype **statique** de refonte du site de la commune de Méteren (Nord), actu
 
 | Besoin | Où regarder |
 |---|---|
-| Générer tout le site du style 1 | `build.py` (lit `pages/*.html`, écrit `site/`). Menu principal : constante `NAV`. Rendu : `header()`, `footer()`, `page()`, `build_*()` par type de page. |
-| CSS/JS du style 1 | **Sources** : `assets/style.css`, `assets/main.js` → copiés dans `site/assets/` par `build.py` (avec `search-index.js` généré). |
-| Données sources | `pages/` : captures HTML nettoyées du site d'origine (ne pas modifier sauf mise à jour du contenu). |
-| Générer styles 2-8 + récap + sélecteur | `gen_styles.py` (copie `styles_src/` → `styles/`, appelle `stN.render(d)`, écrit `styles/index.html`, injecte le sélecteur dans `site/*.html` entre `<!-- style-selector:start -->` et `<!-- style-selector:end -->`). Descriptions du récap : dict `DESC`. |
+| Site complet | `build.py` lit `pages/*.html` et écrit `site/`. Menu dans `NAV`, données communes dans `home_data`, photos des rubriques dans `BANNERS`, rendu par type dans `build_*()`. |
+| Style 3 | `st3.py` partage `header()`, `footer()` et `page_site()` entre l’accueil et les pages intérieures. Base dans `styles_src/common.css`, `styles_src/common.js` et `styles_src/style-3.css`. Compléments dans `assets/style.css`, `assets/main.js` copiés vers `site/assets/`. |
+| Variantes et sélection | `gen_styles.py` importe `home_data` depuis `build.py` sans réécrire `site/`, copie `styles_src/` vers `styles/`, appelle `stN.render(d)` et génère `styles/index.html`. Descriptions dans `DESC`. |
+| Style 1 | `st1.py`, `styles_src/style-1.css`, `styles_src/style-1.js` et `styles_src/selector.css`. |
 | Ajouter un style N | Créer `stN.py` (fonction `render(d)`), `styles_src/style-N.css` (+ `.js` éventuel), ajouter le nom dans `NAMES` de `st_lib.py` et la description dans `DESC`, puis une vignette `styles_src/thumbs/style-N.png`. |
-| Helpers communs aux variantes | `st_lib.py` : `NAMES`, coordonnées mairie (`ADDR`, `TEL`, `HOURS`…), `page()`, `proto_bar()`, `nav_items()`, `mega_cols()`, `asset_url()` (versionnement par hash SHA-256 contre le cache). |
-| Données de l'accueil pour les variantes | `st_data.py` : extrait menu, accès rapides, actus, agenda… **depuis `site/index.html`** (donc dépend du style 1 généré). |
+| Helpers communs aux variantes | `st_lib.py` : `NAMES`, `DEFAULT`, coordonnées mairie (`ADDR`, `TEL`, `HOURS`…), `page()`, `proto_bar()`, `nav_items()`, `mega_cols()`, `asset_url()` (versionnement par hash SHA-256 contre le cache). |
 | Style 7 | `st7.py` (SVG du paysage : moulin animé, antenne `.antenna` avec balises clignotantes, houblonnière `.hop-field`), `styles_src/style-7.css` (`@keyframes beacon-blink`…), `styles_src/style-7.js` (onglets profils, carrousel). |
 | Style 8 | `st8.py` (assiette de Delft SVG `.plate-turn` + onglets `[data-dial]`, accordéon `.acc`, calendrier mensuel généré `[data-cal]`/`[data-day]`, sommaire en tiroir `#drawer`), `styles_src/style-8.css`, `styles_src/style-8.js`. |
 
@@ -46,22 +46,23 @@ Prototype **statique** de refonte du site de la commune de Méteren (Nord), actu
 
 ```sh
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt   # Python ≥ 3.12, beautifulsoup4
-.venv/bin/python gen_styles.py                                       # variantes + récap + sélecteur
+.venv/bin/python gen_styles.py                                       # variantes + récap + ressources partagées
 .venv/bin/python build.py && .venv/bin/python gen_styles.py          # tout reconstruire
 python3 -m http.server 8000 --bind 127.0.0.1                         # servir la RACINE du dépôt
-# puis http://localhost:8000/styles/index.html
+# puis http://localhost:8000/site/index.html ou http://localhost:8000/styles/index.html
 ```
 
-- ⚠️ `build.py` **supprime puis recrée `site/`** ; toujours relancer `gen_styles.py` ensuite (sinon le sélecteur disparaît du style 1).
+- ⚠️ `build.py` **supprime puis recrée `site/`** ; relancer `gen_styles.py` ensuite pour synchroniser les ressources versionnées et les variantes.
 - Servir la racine (pas `site/` ni `styles/`), sinon les liens croisés `../site/` cassent.
 - Pas de suite de tests : valider par régénération, contrôle des liens locaux et vérification visuelle.
 
 ## Pièges connus
 
-- **Vignettes du récap** (`styles_src/thumbs/default.png`, `style-N.png`) : captures d'écran faites à la main (navigateur headless), non générées par les scripts. Les refaire après toute modification visible d'un style ou renumérotation, sinon elles ne correspondent plus.
+- **Vignettes du récap** (`styles_src/thumbs/style-N.png`) : captures d'écran faites à la main (navigateur headless), non générées par les scripts. Les refaire après toute modification visible d'un style ou renumérotation, sinon elles ne correspondent plus.
 - **Cache navigateur** : les URL de CSS/JS/vignettes passent par `asset_url()` (suffixe `?v=hash`). L'utiliser pour toute nouvelle ressource.
 - **Cartes OpenStreetMap (iframe)** : les contraindre dans leur conteneur (`width/height/max-width: 100%`, ratio fixé) ; un bug de carte « géante » a déjà eu lieu sur les styles 5 et 6.
 - Images et documents municipaux restent hébergés chez Neopse (`static.neopse.com`) ; polices Google Fonts + Material Symbols ; formulaire de contact = `mailto:` (pas de serveur).
 - Le contenu est une capture datée du site d'origine.
 - **Captures mobiles** : Chrome headless impose une largeur de fenêtre minimale (~500 px) ; pour un vrai rendu à 390 px, capturer une page hôte contenant une `<iframe>` de 390 px de large.
-- **`gen_styles.py` doit rester idempotent** : relancé deux fois, il ne doit modifier aucun fichier de `site/` (la regex de retrait du sélecteur consomme aussi le saut de ligne ajouté).
+- **Idempotence** — une seconde génération sans modification des sources doit donner les mêmes fichiers. Le sélecteur est inclus par les gabarits.
+- **Actualités** — la rubrique et la liste utilisent toutes deux `actualites.html`. Conserver uniquement la liste à cette adresse, y compris dans l’index de recherche.

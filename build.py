@@ -1,3 +1,6 @@
+import st3
+import st_lib
+from st_lib import SITE
 import re, glob, os, json, html, shutil, datetime
 from bs4 import BeautifulSoup, NavigableString, Comment
 
@@ -387,7 +390,7 @@ def clean(node, soup):
     out = node.decode_contents()
     out = re.sub(r"(<br/>\s*){3,}", "<br/><br/>", out)
     out = re.sub(r"\n\s*\n+", "\n", out)
-    return out.strip()
+    return re.sub(r"[ \t]+$", "", out.strip(), flags=re.M)
 
 def content_of(d):
     s = d["soup"]
@@ -404,6 +407,12 @@ def text_of(htmlfrag):
 
 for d in docs.values():
     d["html"] = content_of(d)
+    if d["path"] == "/fr/rb/1253943/gite-rural-de-nachtegaal" and not d["title"]:
+        # La capture est une page 404. Le nom figure dans la liste des hébergements.
+        d["title"] = "Gîte Rural de Nachtegaal"
+        d["html"] = '<p>Cette fiche est indisponible. <a href="gites-chambres-dhotes.html">Voir les gîtes et chambres d’hôtes</a></p>'
+    if not d["html"] and not d["children"] and d["kind"] == "rb":
+        d["html"] = '<p>Pour tout renseignement sur cette rubrique, <a href="contact.html">contactez la mairie</a>.</p>'
     d["text"] = text_of(d["html"])
 
 # ---------------------------------------------------------------- layout
@@ -417,107 +426,9 @@ def label(k):
     p = P[k]
     return SHORT.get(k) or (docs[p]["title"] if p in docs else k)
 
-def header(active):
-    items = []
-    for sid, name, icon, desc, groups in NAV:
-        cols = []
-        for gname, keys in groups:
-            links = "".join(f'<li><a href="{url_for(P[k])}">{esc(label(k))}</a></li>' for k in keys if url_for(P[k]))
-            cols.append(f'<div class="mega-col"><p class="mega-title">{esc(gname)}</p><ul>{links}</ul></div>')
-        cls = " is-active" if sid == active else ""
-        items.append(f'''<li class="nav-item{cls}">
-  <button class="nav-btn" aria-expanded="false" aria-controls="mega-{sid}">{esc(name)}<span class="ms chev" aria-hidden="true">expand_more</span></button>
-  <div class="mega" id="mega-{sid}"><div class="mega-inner">
-    <a class="mega-intro" href="{sid}.html">{ms(icon)}<strong>{esc(name)}</strong><span>{esc(desc)}</span><em>Tout voir {ms("arrow_forward")}</em></a>
-    {''.join(cols)}
-  </div></div>
-</li>''')
-    return f'''<a class="skip" href="#contenu">Aller au contenu</a>
-<div class="topbar"><div class="wrap">
-  <span>{ms("location_on")} Place César Herreman, 59270 Méteren</span>
-  <span class="hide-sm">{ms("schedule")} Mairie ouverte du lundi au samedi, 8h30–12h</span>
-  <a href="tel:+33328490408">{ms("call")} 03 28 49 04 08</a>
-</div></div>
-<header class="site-header">
-  <div class="wrap header-inner">
-    <a class="brand" href="index.html"><img src="{LOGO}" alt="Logo de Méteren"><span><strong>Méteren</strong><small>Commune des Flandres</small></span></a>
-    <nav class="main-nav" aria-label="Navigation principale"><ul>{''.join(items)}</ul></nav>
-    <div class="header-actions">
-      <button class="icon-btn" data-open-search aria-label="Rechercher">{ms("search")}</button>
-      <a class="btn btn-primary hide-sm" href="contact.html">{ms("mail")} Contact</a>
-      <button class="icon-btn burger" aria-label="Menu" aria-expanded="false">{ms("menu")}</button>
-    </div>
-  </div>
-</header>
-<div class="search-overlay" hidden>
-  <div class="search-panel" role="dialog" aria-label="Recherche">
-    <div class="search-field">{ms("search")}<input type="search" placeholder="Rechercher une démarche, un service, une association…" aria-label="Rechercher"><button class="icon-btn" data-close-search aria-label="Fermer">{ms("close")}</button></div>
-    <ul class="search-results"></ul>
-  </div>
-</div>'''
+def page(title, body, active=None, desc=""):
+    return st3.page_site(home_data, title, body, active, desc)
 
-def footer():
-    return f'''<footer class="site-footer">
-  <div class="wrap footer-grid">
-    <div>
-      <a class="brand brand-light" href="index.html"><img src="{LOGO}" alt=""><span><strong>Commune de Méteren</strong></span></a>
-      <p>Place César Herreman<br>59270 Méteren – France</p>
-      <p><a href="tel:+33328490408">{ms("call")} +33 3 28 49 04 08</a><br><a href="mailto:contact@ville-meteren.fr">{ms("mail")} contact@ville-meteren.fr</a></p>
-      <p><a class="btn btn-light" href="contact.html">Nous écrire</a> <a class="btn btn-ghost" href="https://www.facebook.com/Commune-de-M%C3%A9teren-110030343958746" target="_blank" rel="noopener">Facebook</a></p>
-    </div>
-    <div>
-      <h2>Horaires d'ouverture</h2>
-      <p><strong>La mairie</strong><br>Du lundi au samedi de 8h30 à 12h<br>Le mercredi de 8h30 à 12h et de 14h à 17h<br><small>(sauf durant les vacances scolaires, fermé le mercredi après-midi)</small></p>
-      <p><strong>Agence postale</strong><br>Du lundi au vendredi de 8h30 à 11h45<br>Samedi de 9h à 11h45</p>
-    </div>
-    <div>
-      <h2>Liens</h2>
-      <ul class="plain">
-        <li><a href="https://cc-flandreinterieure.fr/fr/" target="_blank" rel="noopener">Cœur de Flandre Agglo</a></li>
-        <li><a href="https://www.hautsdefrance.fr/" target="_blank" rel="noopener">Conseil régional Hauts-de-France</a></li>
-        <li><a href="https://lenord.fr/jcms/j_6/accueil" target="_blank" rel="noopener">Département du Nord</a></li>
-        <li><a href="https://www.nord.gouv.fr/" target="_blank" rel="noopener">Préfecture du Nord</a></li>
-      </ul>
-    </div>
-    <div>
-      <h2>Labels</h2>
-      <ul class="labels">
-        <li>{ms("local_florist")} Villes et villages fleuris</li>
-        <li>{ms("military_tech")} Mission Centenaire 14-18</li>
-        <li>{ms("visibility")} Voisins vigilants et solidaires</li>
-      </ul>
-    </div>
-  </div>
-  <div class="wrap footer-bottom">
-    <span>© Commune de Méteren</span>
-    <nav aria-label="Liens légaux"><a href="mentions-legales.html">Mentions légales</a><a href="confidentialite.html">Politique de confidentialité</a><a href="accessibilite.html">Accessibilité</a><a href="plan-du-site.html">Plan du site</a><a href="faq.html">FAQ</a></nav>
-  </div>
-</footer>
-<div class="lightbox" hidden><button class="icon-btn" aria-label="Fermer">{ms("close")}</button><img alt=""></div>'''
-
-def page(title, body, active=None, desc="", cls=""):
-    return f'''<!doctype html>
-<html lang="fr">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{esc(title)}{" – " if title != "Méteren" else ""}{"Commune de Méteren" if title != "Méteren" else " – Site officiel de la commune"}</title>
-<meta name="description" content="{esc(desc or "Site officiel de la commune de Méteren (Nord) : démarches, vie municipale, actualités, associations et loisirs.")}">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Material+Symbols+Rounded:opsz,wght,FILL@20..48,400,0..1&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css">
-<link rel="icon" href="{LOGO}">
-</head>
-<body class="{cls}">
-{header(active)}
-<main id="contenu">
-{body}
-</main>
-{footer()}
-<script src="assets/search-index.js"></script>
-<script src="assets/main.js"></script>
-</body>
-</html>'''
 
 def crumbs_html(items):
     parts = ['<a href="index.html">Accueil</a>']
@@ -531,37 +442,48 @@ def sec_meta(sid):
             return n
     return None
 
-def page_head(title, crumbs, meta="", lead=""):
-    return f'''<section class="page-head"><div class="wrap">
+# Photos de la commune présentes dans les galeries et les fiches municipales.
+BANNERS = {
+    "mairie": "7c/ea/b8/7ceab8b61f5e2f2b096b24ff1429bc83cc1680dc.jpg",
+    "demarches": "25/b7/93/25b793ab66c8be55d2f536a4b8b7cc27e727af6e.jpg",
+    "vivre": "2a/75/bf/2a75bf7fcd4c824be60b5c482104cfd47f8a57de.JPG",
+    "loisirs": "36/ee/3c/36ee3ca5abdc1ceacaaea1615a5ab6589ec91950.JPG",
+    "economie": "d3/33/bf/d333bf65b320d9cff527c0df4d6be33e63a9d6c9.jpg",
+    "actualites": "30/1d/95/301d9556ddd33f9fa657bed1ad6fe87ddd4ec3f6.jpg",
+}
+
+def page_head(title, crumbs, meta="", lead="", sid=None):
+    photo = "https://static.neopse.com/medias/p/1297/site/" + BANNERS.get(sid, BANNERS["mairie"]) + "?v=v1"
+    return f'''<section class="page-head" style="--photo:url('{photo}')"><div class="wrap"><div class="heading">
 {crumbs_html(crumbs)}
-<h1>{esc(title)}</h1>{f'<div class="page-meta">{meta}</div>' if meta else ''}{f'<p class="lead">{lead}</p>' if lead else ''}
-</div></section>'''
+<h1><span class="orn" aria-hidden="true"></span>{esc(title)}</h1>{f'<div class="page-meta">{meta}</div>' if meta else ''}{f'<p class="lead">{lead}</p>' if lead else ''}
+</div></div></section>'''
 
 def sidebar(sid, current_path):
     meta = sec_meta(sid)
     if not meta:
         return ""
-    cur = docs.get(current_path)
     chain = set()
     p = current_path
     while p in docs:
         chain.add(p)
         p = docs[p]["parent"]
-    out = [f'<aside class="side"><p class="side-title">{ms(meta[2])} {esc(meta[1])}</p>']
+    out = [f'<aside class="side"><nav aria-label="Dans cette rubrique"><a class="side-title" href="{sid}.html">{ms(meta[2])} {esc(meta[1])}</a>']
     for gname, keys in meta[4]:
-        out.append(f'<p class="side-group">{esc(gname)}</p><ul>')
+        group = f'<p class="side-group">{esc(gname)}</p>' if gname != meta[1] else ""
+        out.append(group + "<ul>")
         for k in keys:
             path = P[k]
             u = url_for(path)
             if not u:
                 continue
-            act = " class=\"active\"" if path == current_path else (" class=\"open\"" if path in chain else "")
+            act = ' aria-current="page"' if path == current_path else (" class=\"open\"" if path in chain else "")
             out.append(f'<li><a href="{u}"{act}>{esc(label(k))}</a>')
             if path in chain and path in docs and docs[path]["kind"] == "rb":
                 out.append(sub_tree(path, chain, current_path))
             out.append("</li>")
         out.append("</ul>")
-    out.append("</aside>")
+    out.append("</nav></aside>")
     return "".join(out)
 
 def sub_tree(path, chain, current):
@@ -570,7 +492,7 @@ def sub_tree(path, chain, current):
         return ""
     s = "<ul>"
     for c in ch:
-        act = ' class="active"' if c == current else ""
+        act = ' aria-current="page"' if c == current else ""
         s += f'<li><a href="{url_for(c)}"{act}>{esc(docs[c]["title"])}</a>'
         if c in chain:
             s += sub_tree(c, chain, current)
@@ -593,7 +515,10 @@ def breadcrumb_for(d):
         if lst in docs and lst not in chain:
             chain = [lst]
     for c in chain:
-        items.append((docs[c]["title"], url_for(c)))
+        if not items or items[-1][1] != url_for(c):
+            items.append((docs[c]["title"], url_for(c)))
+    if items and items[-1][1] == url_for(d["path"]):
+        items.pop()
     items.append((d["title"], None))
     return items
 
@@ -639,12 +564,15 @@ def list_cards_from(soup, listpath):
         out[h] = " ".join(rest)
     return out
 
-def build_actus(d):
+def news_items(d):
     subs = list_cards_from(d["soup"], d["path"])
     subs.update({k: v for k, v in list_cards_from(home_soup, d["path"]).items() if v})
     items = sorted(details_of(d["path"]), key=lambda x: dkey(x["date"]), reverse=True)
     for it in items:
         it["subtitle"] = subs.get(it["path"], "")
+    return items
+
+def build_actus(items):
     cards = "".join(card(url_for(i["path"]), i["title"], i["img"], f'{ms("event")} {i["date"]}', i["subtitle"]) for i in items)
     return f'<div class="cards cards-3">{cards}</div>'
 
@@ -708,7 +636,7 @@ def build_cr(d):
     return f'<div class="chips">{chips}</div>' + "".join(blocks)
 
 JOURNAL_IMGS = {}
-def build_journal(d):
+def journal_items(d):
     imgs = JOURNAL_IMGS
     for a in home_soup.select('a[href^="/fr/pb/731902/"]') + d["soup"].select('a[href^="/fr/pb/731902/"]'):
         i = a.find("img")
@@ -717,13 +645,16 @@ def build_journal(d):
     items = details_of(d["path"])
     def num(x):
         m = re.search(r"(\d+)", x["title"]); return int(m.group(1)) if m else 0
-    items.sort(key=num, reverse=True)
+    return sorted(items, key=num, reverse=True)
+
+def build_journal(items):
+    imgs = JOURNAL_IMGS
     cards = []
     for it in items:
         files = attachments(it)
         cards.append(f'''<div class="issue"><a href="{url_for(it['path'])}" class="issue-cover">{f'<img src="{esc(imgs.get(it["path"]) or it["img"] or "")}" alt="Couverture {esc(it["title"])}" loading="lazy">' if (imgs.get(it["path"]) or it["img"]) else ms("menu_book")}</a>
 <h3>{esc(it['title'])}</h3><p class="card-meta">{it['date']}</p>{f'<a class="btn btn-small" href="{esc(files[0][1])}" target="_blank" rel="noopener">{ms("download")} Télécharger</a>' if files else ''}</div>''')
-    return f'<div class="issues">{"".join(cards)}</div>'
+    return f'<div class="latest"><p class="kicker">Dernier numéro</p>{cards[0]}</div><h2>Archives du journal</h2><div class="issues">{"".join(cards[1:])}</div>'
 
 def build_presse(d):
     items = sorted(details_of(d["path"]), key=lambda x: dkey(x["date"]), reverse=True)
@@ -752,8 +683,8 @@ def build_directory(d, with_filter=True):
     if with_filter:
         out.append('<div class="filters"><div class="search-field small">' + ms("search") +
                    '<input type="search" placeholder="Filtrer par nom…" data-filter-input aria-label="Filtrer"></div>'
-                   '<div class="chips"><button class="chip is-on" data-cat="">Toutes</button>' +
-                   "".join(f'<button class="chip" data-cat="{esc(c)}">{esc(c)}</button>' for c in cats) + "</div></div>")
+                   '<div class="chips"><button class="chip" aria-pressed="true" data-cat="">Tout afficher</button>' +
+                   "".join(f'<button class="chip" aria-pressed="false" data-cat="{esc(c)}">{esc(c)}</button>' for c in cats) + "</div></div>")
     cards = []
     for it in items:
         tel, addr = contact_bits(it)
@@ -761,6 +692,7 @@ def build_directory(d, with_filter=True):
         txt = " · ".join(x for x in [addr, tel] if x)
         c = card(url_for(it["path"]), it["title"], it["img"], meta, txt, None, "card-row")
         cards.append(c.replace('<a class="card', f'<a data-cat="{esc(it["cat"])}" data-name="{esc(it["title"].lower())}" class="card', 1))
+    out.append(f'<p class="count" data-count role="status">{len(items)} résultats</p>')
     out.append(f'<div class="cards cards-2" data-filter-list>{"".join(cards)}</div>')
     return "".join(out)
 
@@ -795,17 +727,19 @@ def build_guide(d):
 
 def build_contact(d):
     return f'''<div class="contact-grid">
-<div class="box">
-  <h2>Commune de Méteren</h2>
+<div class="office">
+  <h2>Mairie de Méteren</h2>
   <p>{ms("location_on")} Place César Herreman<br>59270 Méteren – France</p>
   <p>{ms("call")} <a href="tel:+33328490408">+33 3 28 49 04 08</a></p>
   <p>{ms("mail")} <a href="mailto:contact@ville-meteren.fr">contact@ville-meteren.fr</a></p>
-  <h2>Horaires d'ouverture</h2>
-  <p><strong>La mairie :</strong><br>Du lundi au samedi de 8h30 à 12h<br>Le mercredi de 8h30 à 12h et de 14h à 17h (sauf durant les vacances scolaires, fermé le mercredi après-midi)</p>
-  <p><strong>Agence postale :</strong><br>Du lundi au vendredi de 8h30 à 11h45 et samedi de 9h à 11h45</p>
+  <h3>Horaires de la mairie</h3>
+  <dl>{st_lib.hours_dl(st_lib.HOURS)}</dl>
+  <p class="note">{st_lib.HOURS_NOTE}</p>
+  <h3>Agence postale</h3>
+  <dl>{st_lib.hours_dl(st_lib.POSTE)}</dl>
 </div>
 <form class="box form" data-mailto="contact@ville-meteren.fr">
-  <h2>Contact par formulaire</h2>
+  <h2>Écrire à la mairie</h2>
   <label>Nom et prénom<input name="nom" required></label>
   <label>Adresse e-mail<input type="email" name="email" required></label>
   <label>Objet<input name="objet" required></label>
@@ -816,187 +750,163 @@ def build_contact(d):
 </div>
 <div class="map"><iframe title="Plan d'accès à la mairie de Méteren" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=2.6830%2C50.7360%2C2.7030%2C50.7450&amp;layer=mapnik&amp;marker=50.7406%2C2.6930"></iframe></div>'''
 
-# ---------------------------------------------------------------- render pages
-if os.path.exists(OUT):
-    shutil.rmtree(OUT)
-os.makedirs(OUT + "/assets")
-for f in ("style.css", "main.js"):
-    shutil.copy(f"assets/{f}", f"{OUT}/assets/{f}")
-
-agenda_items = []
-for d in docs.values():
-    sid = section_of(d)
-    meta = ""
-    body = ""
-    lead = ""
-    p = d["path"]
-    if p == P["actus"]:
-        body = build_actus(d)
-    elif p == P["agenda"]:
-        body, agenda_items = build_agenda(d)
-    elif p == P["conseil"]:
-        body = build_conseil(d)
-    elif p == P["cr"]:
-        body = build_cr(d)
-    elif p == P["journal"]:
-        lead = "Retrouvez tous les numéros de « Contact », le journal municipal de Méteren."
-        body = build_journal(d)
-    elif p == P["presse"]:
-        body = build_presse(d)
-    elif p == P["assos"]:
-        body = build_directory(d)
-    elif p == P["pros_sante"]:
-        body = build_directory(d)
-    elif p == P["photos"]:
-        body = build_photos(d)
-    elif p == P["videos"]:
-        body = build_videos(d)
-    elif p == P["guide"]:
-        body = build_guide(d)
-    elif p == P["contact"]:
-        body = build_contact(d)
-    else:
-        body = f'<div class="prose">{d["html"]}</div>'
-        if d["kind"] in ("nw", "pr", "pb", "rp", "pc") and d["date"]:
-            meta = f'{ms("event")} {d["date"]}'
-        if d["cat"]:
-            meta = f'<span class="tag">{esc(d["cat"])}</span>' + (f" {meta}" if meta else "")
-        kids = [c for c in d["children"] if c in docs]
-        linked = set(re.findall(r'href="([^"]+)"', d["html"]))
-        missing = [c for c in kids if url_for(c) not in linked]
-        if missing:
-            body += '<div class="cards cards-3 subpages">' + "".join(
-                card(url_for(c), docs[c]["title"], docs[c]["img"], "", excerpt(docs[c]["text"], 110), None if docs[c]["img"] else "arrow_forward") for c in kids) + "</div>"
-    d["list_html"] = body
-    side = sidebar(sid, p) if sid else ""
-    layout = f'<div class="wrap layout{" no-side" if not side else ""}">{side}<article class="content">{body}</article></div>'
-    write(d["slug"] + ".html", page(d["title"], page_head(d["title"], breadcrumb_for(d), meta, lead) + layout, sid,
-                                    excerpt(d["text"], 155)))
-
-# ---------------------------------------------------------------- section landing pages
-for sid, name, icon, desc, groups in NAV:
-    blocks = []
-    for gname, keys in groups:
-        cs = []
-        for k in keys:
-            pth = P[k]
-            if pth not in docs:
-                continue
-            dd = docs[pth]
-            cs.append(card(url_for(pth), label(k), None, "", excerpt(dd["text"], 120), {
-                "presentation": "info", "conseil": "groups", "cr": "gavel", "services": "badge", "interco": "hub",
-                "syndicats": "handshake", "journal": "menu_book", "presse": "newspaper", "formalites": "assignment",
-                "guide": "travel_explore", "faq": "help", "urbanisme": "architecture", "salles": "meeting_room",
-                "portail": "family_restroom", "poste": "local_post_office", "enfance": "child_care", "cantine": "restaurant",
-                "seniors": "elderly", "social": "volunteer_activism", "sante": "health_and_safety", "pros_sante": "medical_services",
-                "cadre": "nature", "transports": "directions_bus", "citoyen": "diversity_3", "paroisse": "church",
-                "numeros": "contact_phone", "agenda": "event", "assos": "groups_2", "equipements": "sports_soccer",
-                "mediatheque": "local_library", "tourisme": "explore", "sentiers": "hiking", "photos": "photo_library",
-                "videos": "smart_display", "artisans": "construction", "commercants": "storefront", "entreprises": "business",
-                "agricoles": "agriculture", "marche": "shopping_basket", "actus": "campaign"}.get(k, "arrow_forward")))
-        blocks.append(f'<h2>{esc(gname)}</h2><div class="cards cards-3">{"".join(cs)}</div>')
-    write(f"{sid}.html", page(name, page_head(name, [(name, None)], "", esc(desc)) +
-                              f'<div class="wrap section-page">{"".join(blocks)}</div>', sid, desc))
-
-# ---------------------------------------------------------------- site map
-sm = []
-for sid, name, icon, desc, groups in NAV:
-    def tree(pth):
-        if pth not in docs:
-            return ""
-        kids = [c for c in docs[pth]["children"] if c in docs] if docs[pth]["kind"] == "rb" else []
-        return f'<li><a href="{url_for(pth)}">{esc(docs[pth]["title"])}</a>' + (
-            "<ul>" + "".join(tree(c) for c in kids) + "</ul>" if kids else "") + "</li>"
-    sm.append(f'<div class="box"><h2><a href="{sid}.html">{esc(name)}</a></h2><ul>' +
-              "".join(tree(P[k]) for _, ks in groups for k in ks) + "</ul></div>")
-sm.append('<div class="box"><h2>Informations</h2><ul><li><a href="contact.html">Contact</a></li><li><a href="mentions-legales.html">Mentions légales</a></li><li><a href="confidentialite.html">Politique de confidentialité</a></li><li><a href="accessibilite.html">Accessibilité</a></li></ul></div>')
-write("plan-du-site.html", page("Plan du site", page_head("Plan du site", [("Plan du site", None)]) +
-                                f'<div class="wrap sitemap">{"".join(sm)}</div>'))
-
-# ---------------------------------------------------------------- home
-actus = sorted(details_of(P["actus"]), key=lambda x: dkey(x["date"]), reverse=True)
-journal = docs[P["journal"]]
-jitems = sorted(details_of(P["journal"]), key=lambda x: int(re.search(r"(\d+)", x["title"]).group(1)), reverse=True)
-jimgs = {**JOURNAL_IMGS, **{a["href"].rstrip("/"): a.find("img")["src"] for a in home_soup.select('a[href^="/fr/pb/731902/"]') if a.find("img")}}
+# Les variantes et le site utilisent les mêmes données, sans relire le HTML généré.
+actus = news_items(docs[P["actus"]])
+agenda_html, agenda_items = build_agenda(docs[P["agenda"]])
+jitems = journal_items(docs[P["journal"]])
+latest = jitems[0]
+latest_files = attachments(latest)
 quick = [("contact_phone", "Numéros utiles", "numeros"), ("family_restroom", "Portail Famille", "portail"),
          ("restaurant", "Menus cantine", "cantine"), ("architecture", "Urbanisme", "urbanisme"),
          ("assignment", "Formalités", "formalites"), ("event", "Agenda", "agenda"),
          ("groups_2", "Associations", "assos"), ("meeting_room", "Salles municipales", "salles")]
-quick_html = "".join(f'<a class="quick" href="{url_for(P[k])}">{ms(i)}<span>{t}</span></a>' for i, t, k in quick)
-news_html = "".join(card(url_for(i["path"]), i["title"], i["img"], f'{ms("event")} {i["date"]}', excerpt(i.get("subtitle", ""), 110)) for i in actus[:3])
-news_more = "".join(f'<li><a href="{url_for(i["path"])}"><span class="card-meta">{i["date"]}</span>{esc(i["title"])}</a></li>' for i in actus[3:7])
-ev_html = "".join(f'''<a class="event compact" href="{url_for(it['path'])}"><div class="event-date"><strong>{it['badge'][0]}</strong><span>{it['badge'][1]}</span></div><div><h3>{esc(it['title'])}</h3><p>{esc(excerpt(it['subtitle'], 80))}</p></div></a>''' for it in agenda_items[:3])
 discover = [("presentation", "Découvrir Méteren", "Histoire, patrimoine et chiffres clés de la commune."),
             ("tourisme", "Tourisme", "Gîtes, chambres d'hôtes et étang des 4 fils Aymon."),
             ("sentiers", "Sentiers de randonnée", "Partez à la découverte des Monts de Flandre."),
             ("equipements", "Équipements", "Salle de sport, terrain synthétique, city stade…")]
-disc_html = "".join(card(url_for(P[k]), t, docs[P[k]]["img"], "", x) for k, t, x in discover)
-latest = jitems[0]
-latest_files = attachments(latest)
-home = f'''<section class="hero" style="--hero:url('{HERO}')">
-  <div class="wrap hero-inner">
-    <p class="hero-kicker">Bienvenue à</p>
-    <h1>Méteren</h1>
-    <p class="hero-lead">Petite bourgade tranquille des Flandres intérieures, au cœur des Monts.</p>
-    <button class="hero-search" data-open-search>{ms("search")}<span>Que recherchez-vous ? Démarche, service, association…</span></button>
-  </div>
-</section>
-<section class="wrap quick-grid" aria-label="Accès rapides">{quick_html}</section>
 
-<section class="wrap home-split">
-  <div>
-    <div class="section-title"><h2>Actualités</h2><a href="actualites.html">Toutes les actualités {ms("arrow_forward")}</a></div>
-    <div class="cards cards-3">{news_html}</div>
-    <ul class="news-list">{news_more}</ul>
-  </div>
-  <aside>
-    <div class="section-title"><h2>Agenda</h2><a href="agenda.html">Tout l'agenda {ms("arrow_forward")}</a></div>
-    <div class="events">{ev_html}</div>
-  </aside>
-</section>
+def summary(item):
+    return dict(title=item["title"], href=SITE + url_for(item["path"]), img=item["img"] or "",
+                date=item["date"], desc=excerpt(item["subtitle"], 110))
 
-<section class="band">
-  <div class="wrap journal-band">
-    <a class="journal-cover" href="{url_for(latest['path'])}"><img src="{esc(jimgs.get(latest['path']) or latest['img'] or '')}" alt="Couverture du {esc(latest['title'])}"></a>
-    <div>
-      <p class="kicker">Journal municipal</p>
-      <h2>« Contact », le journal de Méteren</h2>
-      <p>Le dernier numéro ({esc(latest['title'])}) est disponible. Retrouvez toutes les informations de la vie communale.</p>
-      <p>{f'<a class="btn btn-primary" href="{esc(latest_files[0][1])}" target="_blank" rel="noopener">{ms("download")} Lire le dernier numéro</a>' if latest_files else ''} <a class="btn btn-ghost-dark" href="journal-municipal.html">Tous les numéros</a></p>
-    </div>
-  </div>
-</section>
+home_data = {
+    "logo": LOGO, "hero": HERO,
+    "nav": [dict(id=sid, label=name, icon=icon, desc=desc, href=SITE + sid + ".html",
+                 cols=[dict(title=g, links=[(label(k), SITE + url_for(P[k])) for k in keys if P[k] in docs])
+                       for g, keys in groups]) for sid, name, icon, desc, groups in NAV],
+    "quick": [dict(icon=i, label=t, href=SITE + url_for(P[k])) for i, t, k in quick],
+    "news": [summary(x) for x in actus[:3]],
+    "briefs": [summary(x) for x in actus[3:7]],
+    "events": [dict(day=x["badge"][0], month=x["badge"][1], title=x["title"],
+                    desc=excerpt(x["subtitle"], 80), href=SITE + url_for(x["path"])) for x in agenda_items[:3]],
+    "journal": dict(title=latest["title"], img=JOURNAL_IMGS.get(latest["path"]) or latest["img"] or "",
+                    href=SITE + url_for(latest["path"]), pdf=latest_files[0][1] if latest_files else SITE + url_for(latest["path"]),
+                    text=f'Le dernier numéro ({latest["title"]}) est disponible. Retrouvez toutes les informations de la vie communale.'),
+    "discover": [dict(title=t, href=SITE + url_for(P[k]), desc=x, img=docs[P[k]]["img"] or "") for k, t, x in discover],
+    "ext": [("Cœur de Flandre Agglo", "https://cc-flandreinterieure.fr/fr/"),
+            ("Conseil régional Hauts-de-France", "https://www.hautsdefrance.fr/"),
+            ("Département du Nord", "https://lenord.fr/jcms/j_6/accueil"),
+            ("Préfecture du Nord", "https://www.nord.gouv.fr/")],
+    "labels": [("local_florist", "Villes et villages fleuris"), ("military_tech", "Mission Centenaire 14-18"),
+               ("visibility", "Voisins vigilants et solidaires")],
+    "legal": [(t, SITE + u + ".html") for t, u in [("Mentions légales", "mentions-legales"),
+              ("Politique de confidentialité", "confidentialite"), ("Accessibilité", "accessibilite"),
+              ("Plan du site", "plan-du-site"), ("FAQ", "faq")]],
+    "facebook": "https://www.facebook.com/Commune-de-M%C3%A9teren-110030343958746",
+}
 
-<section class="wrap">
-  <div class="section-title"><h2>Découvrir Méteren</h2></div>
-  <div class="cards cards-4">{disc_html}</div>
-</section>
+if __name__ == "__main__":
+    # ---------------------------------------------------------------- render pages
+    if os.path.exists(OUT):
+        shutil.rmtree(OUT)
+    os.makedirs(OUT + "/assets")
+    for f in ("style.css", "main.js"):
+        shutil.copy(f"assets/{f}", f"{OUT}/assets/{f}")
 
-<section class="wrap infos">
-  <div class="box">
-    <h2>{ms("account_balance")} Mairie de Méteren</h2>
-    <p>Place César Herreman<br>59270 Méteren</p>
-    <p><a href="tel:+33328490408">{ms("call")} 03 28 49 04 08</a><br><a href="mailto:contact@ville-meteren.fr">{ms("mail")} contact@ville-meteren.fr</a></p>
-    <h3>Horaires de la mairie</h3>
-    <p>Du lundi au samedi de 8h30 à 12h<br>Le mercredi de 8h30 à 12h et de 14h à 17h<br><small>(sauf vacances scolaires : fermé le mercredi après-midi)</small></p>
-    <h3>Agence postale</h3>
-    <p>Du lundi au vendredi de 8h30 à 11h45<br>Samedi de 9h à 11h45</p>
-    <a class="btn btn-primary" href="contact.html">Nous contacter</a>
-  </div>
-  <div class="map"><iframe title="Plan d'accès à la mairie de Méteren" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=2.6830%2C50.7360%2C2.7030%2C50.7450&amp;layer=mapnik&amp;marker=50.7406%2C2.6930"></iframe></div>
-</section>'''
-write("index.html", page("Méteren", home, None, "", "home"))
+    for d in docs.values():
+        sid = section_of(d)
+        meta = ""
+        body = ""
+        lead = ""
+        p = d["path"]
+        if p == P["actus"]:
+            body = build_actus(actus)
+        elif p == P["agenda"]:
+            body = agenda_html
+        elif p == P["conseil"]:
+            body = build_conseil(d)
+        elif p == P["cr"]:
+            body = build_cr(d)
+        elif p == P["journal"]:
+            lead = "Retrouvez tous les numéros de « Contact », le journal municipal de Méteren."
+            body = build_journal(jitems)
+        elif p == P["presse"]:
+            body = build_presse(d)
+        elif p == P["assos"]:
+            body = build_directory(d)
+        elif p == P["pros_sante"]:
+            body = build_directory(d)
+        elif p == P["photos"]:
+            body = build_photos(d)
+        elif p == P["videos"]:
+            body = build_videos(d)
+        elif p == P["guide"]:
+            body = build_guide(d)
+        elif p == P["contact"]:
+            body = build_contact(d)
+        else:
+            body = f'<div class="prose">{d["html"]}</div>'
+            if d["kind"] in ("nw", "pr", "pb", "rp", "pc") and d["date"]:
+                meta = f'{ms("event")} {d["date"]}'
+            if d["cat"]:
+                meta = f'<span class="tag">{esc(d["cat"])}</span>' + (f" {meta}" if meta else "")
+            kids = [c for c in d["children"] if c in docs]
+            linked = set(re.findall(r'href="([^"]+)"', d["html"]))
+            missing = [c for c in kids if url_for(c) not in linked]
+            if missing:
+                body += '<div class="cards cards-3 subpages">' + "".join(
+                    card(url_for(c), docs[c]["title"], docs[c]["img"], "", excerpt(docs[c]["text"], 110), None if docs[c]["img"] else "arrow_forward") for c in kids) + "</div>"
+        d["list_html"] = body
+        side = sidebar(sid, p) if sid else ""
+        layout = f'<div class="wrap layout{" no-side" if not side else ""}"><article class="content">{body}</article>{side}</div>'
+        write(d["slug"] + ".html", page(d["title"], page_head(d["title"], breadcrumb_for(d), meta, lead, sid) + layout, sid,
+                                        excerpt(d["text"], 155)))
 
-# ---------------------------------------------------------------- search index
-idx = []
-for d in docs.values():
-    sid = section_of(d)
-    meta = sec_meta(sid)
-    idx.append({"t": d["title"], "u": url_for(d["path"]), "s": meta[1] if meta else "",
-                "x": (text_of(d["list_html"]) if d["is_list"] else d["text"])[:1500]})
-for sid, name, *_ in NAV:
-    idx.append({"t": name, "u": f"{sid}.html", "s": "Rubrique", "x": ""})
-with open(f"{OUT}/assets/search-index.js", "w") as f:
-    f.write(("window.SEARCH_INDEX=" + json.dumps(idx, ensure_ascii=False) + ";").replace("file_download ", ""))
+    # ---------------------------------------------------------------- section landing pages
+    for sid, name, icon, desc, groups in NAV:
+        if sid == "actualites":  # La liste des articles est déjà la page de rubrique.
+            continue
+        blocks = []
+        for gname, keys in groups:
+            cs = []
+            for k in keys:
+                pth = P[k]
+                if pth not in docs:
+                    continue
+                cs.append(card(url_for(pth), label(k), None, "", "", {
+                    "presentation": "info", "commissions": "forum", "conseil": "groups", "cr": "gavel", "services": "badge", "interco": "hub",
+                    "syndicats": "handshake", "journal": "menu_book", "presse": "newspaper", "formalites": "assignment",
+                    "guide": "travel_explore", "faq": "help", "urbanisme": "architecture", "salles": "meeting_room",
+                    "portail": "family_restroom", "poste": "local_post_office", "enfance": "child_care", "cantine": "restaurant",
+                    "seniors": "elderly", "social": "volunteer_activism", "sante": "health_and_safety", "pros_sante": "medical_services",
+                    "cadre": "nature", "transports": "directions_bus", "citoyen": "diversity_3", "paroisse": "church",
+                    "numeros": "contact_phone", "agenda": "event", "assos": "groups_2", "equipements": "sports_soccer",
+                    "mediatheque": "local_library", "tourisme": "explore", "sentiers": "hiking", "photos": "photo_library",
+                    "videos": "smart_display", "artisans": "construction", "commercants": "storefront", "entreprises": "business",
+                    "agricoles": "agriculture", "marche": "shopping_basket", "actus": "campaign"}.get(k, "arrow_forward")))
+            blocks.append(f'<section class="group"><h2><span class="orn" aria-hidden="true"></span>{esc(gname)}</h2><div class="paths">{"".join(cs)}</div></section>')
+        write(f"{sid}.html", page(name, page_head(name, [(name, None)], "", esc(desc), sid) +
+                                  f'<div class="wrap section-page">{"".join(blocks)}</div>', sid, desc))
 
-print("pages:", len(docs) + len(NAV) + 2)
+    # ---------------------------------------------------------------- site map
+    sm = []
+    for sid, name, icon, desc, groups in NAV:
+        def tree(pth):
+            if pth not in docs:
+                return ""
+            kids = [c for c in docs[pth]["children"] if c in docs] if docs[pth]["kind"] == "rb" else []
+            return f'<li><a href="{url_for(pth)}">{esc(docs[pth]["title"])}</a>' + (
+                "<ul>" + "".join(tree(c) for c in kids) + "</ul>" if kids else "") + "</li>"
+        sm.append(f'<div class="box"><h2><a href="{sid}.html">{esc(name)}</a></h2><ul>' +
+                  "".join(tree(P[k]) for _, ks in groups for k in ks) + "</ul></div>")
+    sm.append('<div class="box"><h2>Informations</h2><ul><li><a href="contact.html">Contact</a></li><li><a href="mentions-legales.html">Mentions légales</a></li><li><a href="confidentialite.html">Politique de confidentialité</a></li><li><a href="accessibilite.html">Accessibilité</a></li></ul></div>')
+    write("plan-du-site.html", page("Plan du site", page_head("Plan du site", [("Plan du site", None)]) +
+                                    f'<div class="wrap sitemap">{"".join(sm)}</div>'))
+
+    write("index.html", st3.render(home_data))
+
+    # ---------------------------------------------------------------- search index
+    idx = []
+    for d in docs.values():
+        sid = section_of(d)
+        meta = sec_meta(sid)
+        idx.append({"t": d["title"], "u": url_for(d["path"]), "s": meta[1] if meta else "",
+                    "x": (text_of(d["list_html"]) if d["is_list"] else d["text"])[:1500]})
+    for sid, name, *_ in NAV:
+        if sid == "actualites":
+            continue
+        idx.append({"t": name, "u": f"{sid}.html", "s": "Rubrique", "x": ""})
+    with open(f"{OUT}/assets/search-index.js", "w") as f:
+        f.write(("window.SEARCH_INDEX=" + json.dumps(idx, ensure_ascii=False) + ";").replace("file_download ", ""))
+
+    print("Pages générées", len(glob.glob(f"{OUT}/*.html")))

@@ -1,11 +1,11 @@
-"""Utilitaires partagés par les 5 maquettes d'accueil."""
+"""Utilitaires partagés par les maquettes d'accueil."""
 from html import escape as E
 from hashlib import sha256
 from pathlib import Path
 
-NAMES = {2: "Institutionnel", 3: "Terroir flamand", 4: "Éditorial", 5: "Continuité", 6: "Bento",
+NAMES = {1: "Classique contemporain", 2: "Institutionnel", 3: "Terroir flamand", 4: "Éditorial", 5: "Continuité", 6: "Bento",
          7: "Dynamique et illustré", 8: "Bleu de Flandre"}
-DEFAULT_NAME = "Classique contemporain"
+DEFAULT = 3
 MAP = "https://www.openstreetmap.org/export/embed.html?bbox=2.6830%2C50.7360%2C2.7030%2C50.7450&layer=mapnik&marker=50.7406%2C2.6930"
 AERIAL = "https://static.neopse.com/medias/p/1297/site/25/b7/93/25b793ab66c8be55d2f536a4b8b7cc27e727af6e.jpg?v=v1"
 ADDR = "Place César Herreman, 59270 Méteren"
@@ -16,8 +16,8 @@ HOURS_NOTE = "Fermé le mercredi après-midi pendant les vacances scolaires."
 POSTE = [("Lundi – vendredi", "8h30 – 11h45"), ("Samedi", "9h00 – 11h45")]
 SITE = "../site/"
 
-def asset_url(name):
-    version = sha256((Path("styles_src") / name).read_bytes()).hexdigest()[:12]
+def asset_url(name, root="styles_src"):
+    version = sha256((Path(root) / name).read_bytes()).hexdigest()[:12]
     return f"{name}?v={version}"
 
 
@@ -31,12 +31,19 @@ def a(href, text, cls="", extra=""):
     return f'<a href="{E(href)}"{c}{ext}{extra}>{text}</a>'
 
 
+def style_href(i, style_prefix=""):
+    if i == DEFAULT:
+        return SITE + "index.html"
+    return f"{style_prefix}style-{i}.html"
+
+
 def proto_bar(n, style_prefix=""):
-    default_href = "index.html" if n == 1 else SITE + "index.html"
-    name = DEFAULT_NAME if n == 1 else NAMES[n]
-    items = f'<a href="{default_href}" title="Style 1 · {E(DEFAULT_NAME)} — style par défaut"{" class=on aria-current=page" if n == 1 else ""}>1</a>'
-    items += "".join(f'<a href="{style_prefix}style-{i}.html" title="Style {i} · {E(NAMES[i])}"{" class=on aria-current=page" if i == n else ""}>{i}</a>' for i in sorted(NAMES))
-    return (f'<nav class="proto-bar" aria-label="Maquettes"><span>Style {n} · {E(name)}</span>{items}'
+    items = ""
+    for i, name in sorted(NAMES.items()):
+        title = f"Style {i} · {E(name)}" + (" — style par défaut" if i == DEFAULT else "")
+        current = ' class="on" aria-current="page"' if i == n else ""
+        items += f'<a href="{style_href(i, style_prefix)}" title="{title}"{current}>{i}</a>'
+    return (f'<nav class="proto-bar" aria-label="Maquettes"><span>Style {n} · {E(NAMES[n])}</span>{items}'
             f'<a href="{style_prefix}index.html" title="Tous les styles">☰</a></nav>')
 
 
@@ -76,12 +83,13 @@ def mega_cols(item, title_tag="p", title_cls="dd-title"):
     return "".join(out)
 
 
-def nav_items(d, render_panel, btn_inner=None, li_cls="nav-item"):
+def nav_items(d, render_panel, btn_inner=None, li_cls="nav-item", active=None):
     """Génère <li data-dd-item> pour chaque rubrique ; render_panel(item) renvoie le contenu du panneau."""
     out = []
     for i, it in enumerate(d["nav"]):
         inner = btn_inner(it) if btn_inner else E(it["label"]) + ms("expand_more", "ms chev")
-        out.append(f'<li class="{li_cls}" data-dd-item><button type="button" class="nav-btn" data-dd aria-controls="dd{i}">{inner}</button>'
+        current = ' aria-current="true"' if active and it["href"] == SITE + active + ".html" else ""
+        out.append(f'<li class="{li_cls}" data-dd-item><button type="button" class="nav-btn"{current} data-dd aria-controls="dd{i}">{inner}</button>'
                    f'<div class="dd" id="dd{i}">{render_panel(it)}</div></li>')
     return "".join(out)
 
