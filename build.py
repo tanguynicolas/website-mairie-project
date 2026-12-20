@@ -445,7 +445,7 @@ def sec_meta(sid):
 # Photos de la commune présentes dans les galeries et les fiches municipales.
 BANNERS = {
     "mairie": "7c/ea/b8/7ceab8b61f5e2f2b096b24ff1429bc83cc1680dc.jpg",
-    "demarches": "25/b7/93/25b793ab66c8be55d2f536a4b8b7cc27e727af6e.jpg",
+    "demarches": "d9/3d/bf/d93dbfa5eee5abba992a33c06667712cb8682d22.JPG",
     "vivre": "2a/75/bf/2a75bf7fcd4c824be60b5c482104cfd47f8a57de.JPG",
     "loisirs": "36/ee/3c/36ee3ca5abdc1ceacaaea1615a5ab6589ec91950.JPG",
     "economie": "d3/33/bf/d333bf65b320d9cff527c0df4d6be33e63a9d6c9.jpg",
