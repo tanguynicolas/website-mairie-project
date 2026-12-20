@@ -38,7 +38,7 @@ def render(d):
 
     main = f"""
 
-  <section class="hero" style="--img:url('{E(AERIAL)}')"><div class="wrap">
+  <section class="hero" style="--img:url('../styles/{asset_url('place-meteren.jpg')}')"><div class="wrap">
     <div class="hero-card">
       <p class="kicker">Bienvenue à</p><h1>Méteren</h1><p class="lead">{E(LEAD)}</p>
       <form class="hsearch" data-search-form role="search"><label class="sr-only" for="q2">Rechercher</label>
